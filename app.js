@@ -25,6 +25,11 @@ const current = (minnie) => {
 /** What's on the page: the game, or the board being edited. */
 const shown = (minnie) => (minnie.editing ? { state: T.stateFor(minnie.editing.state.n, minnie.editing.state.b), player: minnie.editing.player } : current(minnie));
 
+/** Is the board being edited still the way it was? Then Done just goes back to the game, even one that's over. */
+const asItWas = (minnie) => JSON.stringify(minnie.editing.state) === JSON.stringify(current(minnie).state);
+/** Is this one of the steps already played? MinnieMax asks for its moves to count how often a position has come up, so it needs all of them. */
+const isPast = (minnie, state) => minnie.history.some((step, i) => step.state === state && i < minnie.history.length - 1);
+
 const nameOf = (i, n) => `${"abcdef"[i % n]}${n - Math.floor(i / n)}`;
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const sum = (list) => list.reduce((a, b) => a + b, 0);
@@ -74,7 +79,7 @@ function buildBoard(n) {
   });
 }
 // Arrow keys go to the next square that can be used, and the keyboard keeps its place when one turns off.
-let keys = null;
+const keys = Playset.grid.keys(boardEl, { cells: () => cells, cols: () => Math.sqrt(cells.length) });
 
 const pieceHtml = (piece, cls = "") => `<span class="piece ${colorOf(piece)} ${T.kindOf(piece)}${cls}"></span>`;
 const MOST = 7; // strips there's room for beside a piece
@@ -98,10 +103,7 @@ function render(minnie) {
   const drawn = !editing && minnie.isDrawByRepetition(); // the same position came up a third time
   const over = !editing && (T.isOver(state) || drawn), aiTurn = minnie.isAiTurn(); // MinnieMax is choosing its own move
   const live = !editing && !over && !aiTurn, opening = T.isOpening(state), hand = 2 * player - 2;
-  if (cells.length !== n * n) {
-    buildBoard(n);
-    keys = Playset.grid.keys(boardEl, { cells: () => cells, cols: n });
-  }
+  if (cells.length !== n * n) buildBoard(n);
   if (opening || !state.r[hand + (kind === "c" ? 1 : 0)]) kind = "f";
   const best = live && scores && !lift ? scores[0].move : null;
   const bestAt = best && !best.put ? T.squaresOf(n, best) : [];
@@ -164,7 +166,7 @@ function render(minnie) {
   turnEl.textContent = `${COLORS[T.other(player)]}'s turn instead`;
   turnEl.disabled = aiTurn || over;
   editEl.textContent = editing ? "Done" : "Edit board";
-  editEl.disabled = editing ? !!T.problemWith(state) : aiTurn;
+  editEl.disabled = editing ? !asItWas(minnie) && !!T.problemWith(state) : aiTurn;
   editEl.classList.toggle("ps-btn--primary", editing);
   clearEl.hidden = !editing;
   sizeEl.querySelectorAll("button").forEach((el) => { el.setAttribute("aria-pressed", String(+el.dataset.n === n)); el.disabled = editing; });
@@ -174,7 +176,7 @@ function render(minnie) {
 function hintText(minnie, state, player, { over, drawn, aiTurn, opening }) {
   const me = COLORS[player], them = COLORS[T.other(player)], { n } = state;
   if (minnie.editing) {
-    const wrong = T.problemWith(state);
+    const wrong = !asItWas(minnie) && T.problemWith(state);
     if (wrong.why === "caps") return `That's more capstones than ${COLORS[wrong.player]} has.`;
     if (wrong.why === "stones") return `That's more stones than ${COLORS[wrong.player]} has.`;
     if (wrong.why === "over") return "That game would be over.";
@@ -198,7 +200,7 @@ function hintText(minnie, state, player, { over, drawn, aiTurn, opening }) {
   }
   // MinnieMax isn't shown every move, so a win further off than this one is only likely.
   const { outcome, moves } = MinnieMax.readScore(scores[0], T.WIN), mine = Math.ceil(moves / 2);
-  if (outcome === "win") return mine === 1 ? `Best move: ${what}. That wins!` : `Best move: ${what}. ${me} should win in ${mine} moves.`;
+  if (outcome === "win") return moves === 1 ? `Best move: ${what}. That wins!` : `Best move: ${what}. ${me} should win ${mine === 1 ? "from here" : `in ${mine} moves`}.`;
   if (outcome === "lose") return `Best try: ${what}. ${them} should win from here.`;
   return `Best move, looking ${plural(depth, "move")} ahead: ${what}.${opening ? ` The first turn puts down one of the other side's.` : ""}`;
 }
@@ -362,7 +364,7 @@ function paint(minnie, i) {
 /** Keep the edited board as a new step, so Undo brings back the old one. */
 function stopEditing(minnie) {
   const { n, b } = minnie.editing.state;
-  if (T.problemWith({ n, b })) return;
+  if (T.problemWith({ n, b })) return asItWas(minnie) && minnie.cancelEditing();
   minnie.stopEditing(T.stateFor(n, b));
 }
 
@@ -371,7 +373,7 @@ new MinnieMax({
   localStorageKey: STORAGE_KEY,
   forceHighlight: "This helper is for finding good moves. It isn't a replacement for Tak, so the best move always shows. To play without it, get the real game.",
   initialState: T.initialState(),
-  getMoves: ({ state, player }) => T.getMoves(state, player),
+  getMoves: ({ minnie, state, player }) => (isPast(minnie, state) ? T.allMoves : T.getMoves)(state, player),
   getNextState: ({ state, player, move }) => T.getNextState(state, player, move),
   getStateScore: ({ state, player, movesRemaining }) => T.getStateScore(state, player, movesRemaining),
   isGameOver: ({ state }) => T.isOver(state),
