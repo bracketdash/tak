@@ -3,7 +3,8 @@
   "private": true,
   "description": "Play Tak, or follow a real game, and see the best move: MinnieMax looks ahead to find it, or plays either side.",
   "scripts": {
-    "test": "node --test"
+    "test": "node --test",
+    "stamp": "node tools/stamp.js"
   },
   "devDependencies": {
     "minnie-max": "^7.2.0"
