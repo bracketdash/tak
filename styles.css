@@ -158,3 +158,11 @@
     display: none;
   }
 }
+
+/* On a wide screen the board shrinks to fit the window, so that the line under it is on the screen too. */
+@media (min-width: 960px) {
+  .board { --fit: max(200px, calc(100dvh / var(--ps-zoom) - 285px)); }
+  .board[data-n="4"] { --square: min(76px, calc(var(--fit) / 4)); }
+  .board[data-n="5"] { --square: min(63px, calc(var(--fit) / 5)); }
+  .board[data-n="6"] { --square: min(51px, calc(var(--fit) / 6)); }
+}
