@@ -371,7 +371,7 @@ function stopEditing(minnie) {
 new MinnieMax({
   el: document.querySelector(".minniemax"),
   localStorageKey: STORAGE_KEY,
-  forceHighlight: "This helper is for finding good moves. It isn't a replacement for Tak, so the best move always shows. To play without it, get the real game.",
+  forceHighlight: "This trainer is for finding good moves. It isn't a replacement for Tak, so the best move always shows. To play without it, get the real game.",
   initialState: T.initialState(),
   getMoves: ({ minnie, state, player }) => (isPast(minnie, state) ? T.allMoves : T.getMoves)(state, player),
   getNextState: ({ state, player, move }) => T.getNextState(state, player, move),

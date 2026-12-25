@@ -1,4 +1,4 @@
-# Tak Helper
+# Tak Trainer
 
 1. Go here: https://bracketdash.github.io/tak/
 2. Pick the board: 4 × 4, 5 × 5 or 6 × 6. That starts a new game, and undo brings the old one back.
